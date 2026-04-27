@@ -1,0 +1,169 @@
+﻿
+@{
+    ViewBag.Title = "Index";
+}
+
+<h2>Cadastro de Pessoas</h2>
+
+<div style="color:red" data-bind="text: erro"></div>
+
+<input placeholder="Nome" data-bind="value: nome" />
+<input placeholder="Email" data-bind="value: email" />
+<input type="date" data-bind="value: dataNascimento" />
+
+<button data-bind="click: salvar">Salvar</button>
+
+<hr />
+
+<table border="1">
+    <thead>
+        <tr>
+            <th>Nome</th>
+            <th>Email</th>
+            <th>Nascimento</th>
+            <th>Ações</th>
+        </tr>
+    </thead>
+    <tbody data-bind="foreach: pessoas">
+        <tr>
+            <td data-bind="text: Nome"></td>
+            <td data-bind="text: Email"></td>
+            <td data-bind="text: DataNascimento"></td>
+            <td>
+                <button data-bind="click: $parent.editar">Editar</button>
+                <button data-bind="click: $parent.excluir">Excluir</button>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/knockout/3.5.1/knockout-min.js"></script>
+
+<script>
+function AppViewModel() {
+    var self = this;
+
+    self.id = ko.observable(0);
+    self.nome = ko.observable("");
+    self.email = ko.observable("");
+    self.dataNascimento = ko.observable("");
+    self.pessoas = ko.observableArray([]);
+    self.erro = ko.observable("");
+
+    self.carregar = function () {
+        fetch('/Pessoa/Listar')
+            .then(r => r.json())
+            .then(data => self.pessoas(data));
+    };
+
+    self.salvar = function () {
+
+        if (!self.validar()) {
+            return;
+        }
+
+
+        self.erro("");
+
+        var pessoa = {
+            Id: self.id(),
+            Nome: self.nome(),
+            Email: self.email(),
+            DataNascimento: self.dataNascimento()
+        };
+
+        var url = pessoa.Id == 0 ? '/Pessoa/Criar' : '/Pessoa/Atualizar';
+
+        fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(pessoa)
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (res.erro) {
+                self.erro(res.erro);
+            } else {
+                self.limpar();
+                self.carregar();
+            }
+        });
+    };
+
+    self.editar = function (p) {
+        self.id(p.Id);
+        self.nome(p.Nome);
+        self.email(p.Email);
+        self.dataNascimento(p.DataNascimento.split('T')[0]);
+    };
+
+    self.excluir = function (p) {
+        fetch('/Pessoa/Excluir', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: p.Id })
+        }).then(() => self.carregar());
+    };
+
+    self.limpar = function () {
+        self.id(0);
+        self.nome("");
+        self.email("");
+        self.dataNascimento("");
+    };
+
+    self.carregar();
+
+    self.erros = {
+        nome: ko.observable(""),
+        email: ko.observable(""),
+        dataNascimento: ko.observable("")
+    };
+
+    self.validar = function () {
+    let valido = true;
+
+    // limpar erros
+    self.erros.nome("");
+    self.erros.email("");
+    self.erros.dataNascimento("");
+
+    // Nome
+    if (!self.nome()) {
+        self.erros.nome("Nome é obrigatório");
+        valido = false;
+    }
+
+    // Email
+    if (!self.email()) {
+        self.erros.email("Email é obrigatório");
+        valido = false;
+    }
+
+    // Data nascimento
+    if (!self.dataNascimento()) {
+        self.erros.dataNascimento("Data é obrigatória");
+        valido = false;
+    } else {
+        let nascimento = new Date(self.dataNascimento());
+        let hoje = new Date();
+
+        let idade = hoje.getFullYear() - nascimento.getFullYear();
+        let m = hoje.getMonth() - nascimento.getMonth();
+
+        if (m < 0 || (m === 0 && hoje.getDate() < nascimento.getDate())) {
+            idade--;
+        }
+
+        if (idade < 18) {
+            self.erros.dataNascimento("Deve ter pelo menos 18 anos");
+            valido = false;
+        }
+    }
+
+    return valido;
+};
+}
+
+ko.applyBindings(new AppViewModel());
+</script>
